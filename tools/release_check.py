@@ -1,0 +1,43 @@
+"""Smoke-test the installed distribution without accessing hardware."""
+
+from __future__ import annotations
+
+import tomllib
+from importlib.metadata import distribution
+from pathlib import Path
+
+import cni_laser_serial
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main() -> None:
+    dist = distribution("cni-laser-serial")
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    if dist.version != project["version"]:
+        raise RuntimeError(f"Unexpected installed version: {dist.version}")
+
+    module_file = cni_laser_serial.__file__
+    if module_file is None or Path(module_file).resolve().is_relative_to(ROOT / "src"):
+        raise RuntimeError("Expected an installed package, not the source checkout")
+    if not (Path(module_file).parent / "py.typed").is_file():
+        raise RuntimeError("Installed py.typed is missing")
+
+    entry = next(
+        (
+            item
+            for item in dist.entry_points
+            if item.group == "console_scripts" and item.name == "cni-laser-serial"
+        ),
+        None,
+    )
+    if entry is None:
+        raise RuntimeError("Installed console entry point is missing")
+    cli = entry.load()
+    if cli(["--version"]) != 0 or cli(["enabled"]) != 0:
+        raise RuntimeError("CLI smoke test failed")
+    print(f"Installed package smoke OK: {dist.version}")
+
+
+if __name__ == "__main__":
+    main()

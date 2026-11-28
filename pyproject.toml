@@ -1,0 +1,80 @@
+# Distribution metadata and runtime requirements
+[project]
+name = "cni-laser-serial"
+version = "0.1.0"
+description = "Unofficial Python library for serial communication with CNI laser controllers"
+requires-python = ">=3.14"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Wojciech Zwolinski", email = "34139138+wojzwo@users.noreply.github.com" },
+]
+keywords = ["cni", "laser", "rs232", "serial", "instrument-control"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering",
+    "Typing :: Typed",
+]
+dependencies = [
+    "pdc-struct==1.0.0",
+    "pydantic>=2.12.5,<3",
+    "pyserial>=3.5,<4",
+]
+
+[project.urls]
+Repository = "https://github.com/wojzwo/cni-laser-serial"
+Issues = "https://github.com/wojzwo/cni-laser-serial/issues"
+Documentation = "https://github.com/wojzwo/cni-laser-serial/tree/v0.1.0/docs"
+
+[project.scripts]
+cni-laser-serial = "cni_laser_serial.cli.main:main"
+
+# Packaging
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cni_laser_serial"]
+
+[tool.hatch.build.targets.sdist]
+# Hatchling includes pyproject.toml, the declared README and license automatically.
+include = ["/src", "/tests", "/docs", "/tools", "/uv.lock"]
+
+# Development dependencies (not installed with the library)
+[dependency-groups]
+dev = [
+    "mypy>=2.3,<3",
+    "pytest>=9,<10",
+    "ruff>=0.16,<1",
+    "types-pyserial>=3.5,<4",
+]
+
+# Static analysis
+[tool.ruff]
+target-version = "py314"
+
+[tool.mypy]
+python_version = "3.14"
+files = ["src", "tests", "tools"]
+
+# PDC Struct does not provide complete typing information.
+[[tool.mypy.overrides]]
+module = ["pdc_struct", "pdc_struct.*"]
+ignore_missing_imports = true
+
+# Tests
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--import-mode=importlib"]
+# Local test helpers and diagnostic tools are not installed as package modules.
+pythonpath = ["."]
+# PDC Struct 1.0.0 reads model_fields on instances (Pydantic 2.11 deprecation).
+filterwarnings = [
+    'ignore:Accessing the .*model_fields.* attribute on the instance is deprecated:DeprecationWarning:pdc_struct\.models\.struct_model',
+]
