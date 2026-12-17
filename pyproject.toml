@@ -1,7 +1,7 @@
 # Distribution metadata and runtime requirements
 [project]
 name = "cni-laser-serial"
-version = "0.1.0"
+version = "0.1.1"
 description = "Unofficial Python library for serial communication with CNI laser controllers"
 requires-python = ">=3.14"
 readme = "README.md"
@@ -21,7 +21,6 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "pdc-struct==1.0.0",
     "pydantic>=2.12.5,<3",
     "pyserial>=3.5,<4",
 ]
@@ -29,7 +28,7 @@ dependencies = [
 [project.urls]
 Repository = "https://github.com/wojzwo/cni-laser-serial"
 Issues = "https://github.com/wojzwo/cni-laser-serial/issues"
-Documentation = "https://github.com/wojzwo/cni-laser-serial/tree/v0.1.0/docs"
+Documentation = "https://github.com/wojzwo/cni-laser-serial/tree/v0.1.1/docs"
 
 [project.scripts]
 cni-laser-serial = "cni_laser_serial.cli.main:main"
@@ -63,18 +62,10 @@ target-version = "py314"
 python_version = "3.14"
 files = ["src", "tests", "tools"]
 
-# PDC Struct does not provide complete typing information.
-[[tool.mypy.overrides]]
-module = ["pdc_struct", "pdc_struct.*"]
-ignore_missing_imports = true
-
 # Tests
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["-ra", "--strict-markers", "--import-mode=importlib"]
 # Local test helpers and diagnostic tools are not installed as package modules.
 pythonpath = ["."]
-# PDC Struct 1.0.0 reads model_fields on instances (Pydantic 2.11 deprecation).
-filterwarnings = [
-    'ignore:Accessing the .*model_fields.* attribute on the instance is deprecated:DeprecationWarning:pdc_struct\.models\.struct_model',
-]
+filterwarnings = ["error::DeprecationWarning"]

@@ -18,6 +18,7 @@ from tests.helpers.frames import (
     ACK_ERROR_FRAME,
     ACK_OK_FRAME,
     ACK_UNKNOWN_FRAME,
+    GET_ENABLED_BAD_CHECKSUM_FRAME,
     GET_ENABLED_OFF_FRAME,
     GET_ENABLED_REQUEST,
     GET_POWER_ZERO_FRAME,
@@ -60,7 +61,7 @@ def test_set_timeout_and_rejection_do_not_block_later_set() -> None:
 def test_invalid_checksum_does_not_block_followup_set() -> None:
     fake = FakeSerial(
         GET_ENABLED_OFF_FRAME,
-        bytes.fromhex("41 0A 00 00 00 00 00 00 00 0D"),
+        GET_ENABLED_BAD_CHECKSUM_FRAME,
         ACK_OK_FRAME,
     )
     connection = FLCWSession(connection=fake)

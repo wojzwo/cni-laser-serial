@@ -9,11 +9,12 @@ from pydantic import ValidationError
 from cni_laser_serial.exceptions import CniTimeoutError, CniTransportError
 from cni_laser_serial.transports.serial import SerialTransport
 from tests.helpers.fakes import FakeOwnedSerial, FakeSerial
+from tests.helpers.frames import ACK_OK_FRAME, SET_ENABLED_ON_REQUEST
 
 
 def test_transport_exchanges_raw_bytes() -> None:
-    reply = bytes.fromhex("41 07 4F 4B 21 03 0D")
-    request = bytes.fromhex("53 0A 00 01 00 00 00 01 5F 0D")
+    reply = ACK_OK_FRAME
+    request = SET_ENABLED_ON_REQUEST
     fake = FakeSerial(reply)
 
     with SerialTransport(connection=fake) as transport:

@@ -26,7 +26,16 @@ from cni_laser_serial.protocols.frame import (
     ValueFrame,
     ValueHeader,
 )
-from tests.helpers.frames import ACK_ERROR_FRAME, ACK_OK_FRAME, GET_POWER_ONE_FRAME
+from tests.helpers.frames import (
+    ACK_BAD_SIZE_FRAME,
+    ACK_ERROR_FRAME,
+    ACK_OK_FRAME,
+    GET_POWER_ONE_FRAME,
+)
+
+_VALUE_HEADER_RAW = GET_POWER_ONE_FRAME[:4]
+_ACK_HEADER_RAW = ACK_OK_FRAME[:2]
+_VALUE_FOOTER_RAW = GET_POWER_ONE_FRAME[-2:]
 
 
 def _params() -> MessageParams:
@@ -66,7 +75,32 @@ def test_round_trip() -> None:
     assert bytes(ack) == ACK_OK_FRAME
     assert AckFrame.decode(bytes(ack)).header.start_code is StartCode.RESPONSE
     assert AckFrame.decode(ACK_ERROR_FRAME).data == b"ERR"
-    assert bytes(AckFrame.encode_header(_params())) == b"\x41\x07"
+    assert bytes(AckFrame.encode_header(_params())) == _ACK_HEADER_RAW
+
+
+@pytest.mark.parametrize(
+    "model,raw",
+    [
+        (ValueHeader, _VALUE_HEADER_RAW),
+        (AckHeader, _ACK_HEADER_RAW),
+        (FrameFooter, _VALUE_FOOTER_RAW),
+        (ValueFrame, GET_POWER_ONE_FRAME),
+        (AckFrame, ACK_OK_FRAME),
+    ],
+)
+def test_binary_models_require_exact_bytes(model: type[TypedBytes], raw: bytes) -> None:
+    for invalid in (raw[:-1], raw + b"\x00"):
+        with pytest.raises(CniProtocolError, match="size"):
+            model.decode(invalid)
+    with pytest.raises(TypeError, match="raw must be bytes"):
+        model.decode(bytearray(raw))  # type: ignore[arg-type]
+
+
+def test_decode_data_checks_complete_frame() -> None:
+    assert ValueFrame.decode_data(GET_POWER_ONE_FRAME) == b"\x00\x00\x00\x01"
+    assert AckFrame.decode_data(ACK_OK_FRAME) == b"OK!"
+    with pytest.raises(CniProtocolError, match="checksum"):
+        AckFrame.decode_data(ACK_OK_FRAME[:-2] + b"\x00\x0d")
 
 
 def test_frozen_and_strict_models() -> None:
@@ -127,7 +161,7 @@ def test_frame_contract() -> None:
     with pytest.raises(CniProtocolError):
         ValueFrame.decode(bytes.fromhex("41 0A 02 00 00 00 00 00 4D 0D"))
     with pytest.raises(CniProtocolError):
-        AckFrame.decode(bytes.fromhex("41 08 4F 4B 21 04 0D"))
+        AckFrame.decode(ACK_BAD_SIZE_FRAME)
 
 
 @pytest.mark.parametrize(
@@ -158,6 +192,12 @@ def test_ack_header_rejects_invalid_fields(raw: bytes) -> None:
 def test_ack_frame_rejects_wrong_length(raw: bytes) -> None:
     with pytest.raises(CniProtocolError):
         AckFrame.decode(raw)
+
+
+@pytest.mark.parametrize("raw", [b"", b"\x00", b"\x00\x0d\x00", b"\x00\x00"])
+def test_footer_rejects_invalid_wire_data(raw: bytes) -> None:
+    with pytest.raises(CniProtocolError):
+        FrameFooter.decode(raw)
 
 
 @pytest.mark.parametrize(
@@ -191,8 +231,8 @@ def test_value_and_ack_header_encoding() -> None:
     ack = AckFrame.encode_header(_params())
     assert isinstance(value, ValueHeader)
     assert isinstance(ack, AckHeader)
-    assert bytes(value) == bytes.fromhex("41 0A 01 00")
-    assert bytes(ack) == bytes.fromhex("41 07")
+    assert bytes(value) == _VALUE_HEADER_RAW
+    assert bytes(ack) == _ACK_HEADER_RAW
     assert ValueFrame.data_size() == 4
     assert AckFrame.data_size() == 3
 
@@ -214,16 +254,22 @@ def test_fixed_payload_types(width: int) -> None:
             adapter.validate_python(invalid)
 
 
-def test_typed_bytes_uses_pdc_layout() -> None:
-    assert issubclass(ValueHeader, TypedBytes)
-    assert issubclass(ValueFrame, TypedBytes)
-    assert issubclass(AckFrame, TypedBytes)
-    assert ValueHeader.struct_format_string() == ">BBBB"
-    assert AckHeader.struct_format_string() == ">BB"
-    assert FrameFooter.struct_format_string() == ">BB"
-    assert ValueFrame.struct_format_string() == ">4s4s2s"
-    assert AckFrame.struct_format_string() == ">2s3s2s"
-    assert not isinstance(ValueFrame.decode(GET_POWER_ONE_FRAME), bytes)
+@pytest.mark.parametrize(
+    "model,raw",
+    [
+        (ValueHeader, _VALUE_HEADER_RAW),
+        (AckHeader, _ACK_HEADER_RAW),
+        (FrameFooter, _VALUE_FOOTER_RAW),
+        (ValueFrame, GET_POWER_ONE_FRAME),
+        (AckFrame, ACK_OK_FRAME),
+        (AckFrame, ACK_ERROR_FRAME),
+    ],
+)
+def test_fixed_width_model_round_trip(model: type[TypedBytes], raw: bytes) -> None:
+    decoded = model.decode(raw)
+    assert isinstance(decoded, model)
+    assert model.byte_size() == len(raw)
+    assert bytes(decoded) == raw
 
 
 @pytest.mark.parametrize("payload", [b"\x00\x01\x02\x03", b"\xff\x80\x00\xff"])

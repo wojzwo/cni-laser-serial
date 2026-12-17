@@ -7,6 +7,8 @@ from importlib.metadata import distribution
 from pathlib import Path
 
 import cni_laser_serial
+from cni_laser_serial.protocols.data import AckMessage
+from cni_laser_serial.protocols.frame import AckFrame, ValueFrame
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -36,6 +38,19 @@ def main() -> None:
     cli = entry.load()
     if cli(["--version"]) != 0 or cli(["enabled"]) != 0:
         raise RuntimeError("CLI smoke test failed")
+
+    fixture_path = ROOT / "tests" / "fixtures" / "frames.toml"
+    frames = tomllib.loads(fixture_path.read_text(encoding="utf-8"))
+    value_raw = bytes.fromhex(frames["GET_POWER_ONE_FRAME"])
+    value = ValueFrame.decode(value_raw)
+    if value.to_value() != 1 or bytes(value) != value_raw:
+        raise RuntimeError("Installed VALUE frame round-trip failed")
+
+    ack_raw = bytes.fromhex(frames["ACK_OK_FRAME"])
+    ack = AckFrame.decode(ack_raw)
+    if ack.to_value() is not AckMessage.OK or bytes(ack) != ack_raw:
+        raise RuntimeError("Installed ACK frame round-trip failed")
+
     print(f"Installed package smoke OK: {dist.version}")
 
 

@@ -81,10 +81,9 @@ wheels = [
 
 [[package]]
 name = "cni-laser-serial"
-version = "0.1.0"
+version = "0.1.1"
 source = { editable = "." }
 dependencies = [
-    { name = "pdc-struct" },
     { name = "pydantic" },
     { name = "pyserial" },
 ]
@@ -99,7 +98,6 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "pdc-struct", specifier = "==1.0.0" },
     { name = "pydantic", specifier = ">=2.12.5,<3" },
     { name = "pyserial", specifier = ">=3.5,<4" },
 ]
@@ -270,18 +268,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/5a/82/42f767fc1c1143d6fd36efb827202a2d997a375e160a71eb2888a925aac1/pathspec-1.1.1.tar.gz", hash = "sha256:17db5ecd524104a120e173814c90367a96a98d07c45b2e10c2f3919fff91bf5a", size = 135180, upload-time = "2026-04-27T01:46:08.907Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/f1/d9/7fb5aa316bc299258e68c73ba3bddbc499654a07f151cba08f6153988714/pathspec-1.1.1-py3-none-any.whl", hash = "sha256:a00ce642f577bf7f473932318056212bc4f8bfdf53128c78bbd5af0b9b20b189", size = 57328, upload-time = "2026-04-27T01:46:07.06Z" },
-]
-
-[[package]]
-name = "pdc-struct"
-version = "1.0.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "pydantic" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/ff/3a/f701999cfa7f9a937a6d54f33e468a66ac6d88389e252ecf2e4ad7e1568f/pdc_struct-1.0.0.tar.gz", hash = "sha256:e3c6370ccbd9c9c2bc8397fbbd3c397680f6c2df7dec0c40c85367312b0f45b6", size = 90597, upload-time = "2026-01-15T21:19:31.1Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/81/30/48b8e54a9fa878350ce088f1bdb9fe5b9f47da8a9255effbcc267b4881d4/pdc_struct-1.0.0-py3-none-any.whl", hash = "sha256:b9d9960027d09e18c484f02eb48058932b2475bc819f932136708065aad23795", size = 33759, upload-time = "2026-01-15T21:19:29.654Z" },
 ]
 
 [[package]]

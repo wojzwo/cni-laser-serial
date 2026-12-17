@@ -10,7 +10,7 @@ Python 3.14 or later is required (3.14 is the tested runtime).
 Install the tagged release from GitHub:
 
 ```sh
-python -m pip install 'git+https://github.com/wojzwo/cni-laser-serial.git@v0.1.0'
+python -m pip install 'git+https://github.com/wojzwo/cni-laser-serial.git@v0.1.1'
 ```
 
 Or install from a local checkout:

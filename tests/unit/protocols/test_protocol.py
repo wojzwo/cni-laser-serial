@@ -9,51 +9,70 @@ from cni_laser_serial.protocols.commands import GET, SET
 from cni_laser_serial.protocols.common import StartCode, checksum
 from cni_laser_serial.protocols.data import ACK_CODEC, AckMessage, ChannelCode
 from cni_laser_serial.types import EnabledState
-from tests.helpers.frames import ACK_ERROR_FRAME, ACK_OK_FRAME
+from tests.helpers.frames import (
+    ACK_ERROR_FRAME,
+    ACK_OK_FRAME,
+    GET_ENABLED_OFF_FRAME,
+    GET_ENABLED_ON_FRAME,
+    GET_ENABLED_REQUEST,
+    GET_POWER_MAX_FRAME,
+    GET_POWER_ONE_FRAME,
+    GET_POWER_REQUEST,
+    GET_POWER_THREE_FRAME,
+    GET_POWER_TWO_FRAME,
+    SET_ENABLED_OFF_REQUEST,
+    SET_ENABLED_ON_REQUEST,
+    SET_POWER_MAX_REQUEST,
+    SET_POWER_ONE_REQUEST,
+)
 
 
 @pytest.mark.parametrize(
     "value,expected",
     [
-        (EnabledState.OFF, "53 0A 00 01 00 00 00 00 5E 0D"),
-        (EnabledState.ON, "53 0A 00 01 00 00 00 01 5F 0D"),
+        (EnabledState.OFF, SET_ENABLED_OFF_REQUEST),
+        (EnabledState.ON, SET_ENABLED_ON_REQUEST),
     ],
 )
-def test_set_enabled(value: EnabledState, expected: str) -> None:
-    assert SET.encode_frame_from_data(
-        ChannelCode.ENABLED.codec.encode(value), ChannelCode.ENABLED, StartCode.REQUEST
-    ) == bytes.fromhex(expected)
+def test_set_enabled(value: EnabledState, expected: bytes) -> None:
+    assert (
+        SET.encode_frame_from_data(
+            ChannelCode.ENABLED.codec.encode(value),
+            ChannelCode.ENABLED,
+            StartCode.REQUEST,
+        )
+        == expected
+    )
 
 
 @pytest.mark.parametrize(
     "value,expected",
-    [(1, "53 0A 01 01 00 00 00 01 60 0D"), (100, "53 0A 01 01 00 00 00 64 C3 0D")],
+    [(1, SET_POWER_ONE_REQUEST), (100, SET_POWER_MAX_REQUEST)],
 )
-def test_set_power(value: int, expected: str) -> None:
-    assert SET.encode_frame_from_data(
-        ChannelCode.POWER.codec.encode(value), ChannelCode.POWER, StartCode.REQUEST
-    ) == bytes.fromhex(expected)
+def test_set_power(value: int, expected: bytes) -> None:
+    assert (
+        SET.encode_frame_from_data(
+            ChannelCode.POWER.codec.encode(value), ChannelCode.POWER, StartCode.REQUEST
+        )
+        == expected
+    )
 
 
 @pytest.mark.parametrize(
     "channel,expected",
     [
-        (ChannelCode.ENABLED, "53 0A 00 00 00 00 00 00 5D 0D"),
-        (ChannelCode.POWER, "53 0A 01 00 00 00 00 00 5E 0D"),
+        (ChannelCode.ENABLED, GET_ENABLED_REQUEST),
+        (ChannelCode.POWER, GET_POWER_REQUEST),
     ],
 )
-def test_get_requests(channel: ChannelCode, expected: str) -> None:
-    assert GET.encode_frame_from_data(
-        bytes(4), channel, StartCode.REQUEST
-    ) == bytes.fromhex(expected)
+def test_get_requests(channel: ChannelCode, expected: bytes) -> None:
+    assert GET.encode_frame_from_data(bytes(4), channel, StartCode.REQUEST) == expected
 
 
 @pytest.mark.parametrize("state", [EnabledState.OFF, EnabledState.ON])
 def test_decode_enabled_response(state: EnabledState) -> None:
-    response = bytes.fromhex(
-        "41 0A 00 00 00 00 00 00 4B 0D"
-        if state is EnabledState.OFF
-        else "41 0A 00 00 00 00 00 01 4C 0D"
+    response = (
+        GET_ENABLED_OFF_FRAME if state is EnabledState.OFF else GET_ENABLED_ON_FRAME
     )
     assert (
         ChannelCode.ENABLED.codec.decode(
@@ -63,15 +82,16 @@ def test_decode_enabled_response(state: EnabledState) -> None:
     )
 
 
-@pytest.mark.parametrize("power", [1, 2, 3, 100])
-def test_decode_power_response(power: int) -> None:
-    from cni_laser_serial.protocols.frame import ValueFrame, ValueHeader
-
-    response = bytes(
-        ValueFrame.from_parts(
-            ValueHeader.decode(bytes.fromhex("41 0A 01 00")), power.to_bytes(4, "big")
-        )
-    )
+@pytest.mark.parametrize(
+    "power,response",
+    [
+        (1, GET_POWER_ONE_FRAME),
+        (2, GET_POWER_TWO_FRAME),
+        (3, GET_POWER_THREE_FRAME),
+        (100, GET_POWER_MAX_FRAME),
+    ],
+)
+def test_decode_power_response(power: int, response: bytes) -> None:
     assert (
         ChannelCode.POWER.codec.decode(
             GET.decode_frame(response, ChannelCode.POWER, StartCode.RESPONSE).data
@@ -106,7 +126,7 @@ def test_reject_incorrect_request_payload_size(payload: bytes) -> None:
 
 @pytest.mark.parametrize("index", [0, 1, 2, 3, 8, 9])
 def test_get_rejects_corrupt_response(index: int) -> None:
-    frame = bytearray(bytes.fromhex("41 0A 00 00 00 00 00 01 4C 0D"))
+    frame = bytearray(GET_ENABLED_ON_FRAME)
     frame[index] ^= 1
     with pytest.raises(CniProtocolError):
         GET.decode_frame(bytes(frame), ChannelCode.ENABLED, StartCode.RESPONSE)

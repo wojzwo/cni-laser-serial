@@ -15,12 +15,13 @@ from cni_laser_serial.protocols.common import StartCode
 from cni_laser_serial.protocols.data import ChannelCode
 from cni_laser_serial.transports.serial import SerialTransport
 from tests.helpers.fakes import FakeSerial
+from tests.helpers.frames import GET_ENABLED_BAD_CHECKSUM_FRAME
 
 
 def test_corrupt_response_raises_typed_protocol_error() -> None:
     with pytest.raises(CniProtocolError, match="checksum") as error:
         GET.decode_frame(
-            bytes.fromhex("41 0A 00 00 00 00 00 00 00 0D"),
+            GET_ENABLED_BAD_CHECKSUM_FRAME,
             ChannelCode.ENABLED,
             StartCode.RESPONSE,
         )

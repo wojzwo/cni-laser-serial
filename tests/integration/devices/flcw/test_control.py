@@ -20,13 +20,17 @@ from tests.helpers.fakes import FakeSerial
 from tests.helpers.frames import (
     ACK_ERROR_FRAME,
     ACK_OK_FRAME,
+    GET_ENABLED_INVALID_VALUE_FRAME,
     GET_ENABLED_OFF_FRAME,
     GET_ENABLED_REQUEST,
     GET_POWER_ONE_FRAME,
     GET_POWER_REQUEST,
+    GET_POWER_TWO_FRAME,
     GET_POWER_ZERO_FRAME,
     SET_ENABLED_OFF_REQUEST,
     SET_ENABLED_ON_REQUEST,
+    SET_POWER_ONE_REQUEST,
+    SET_POWER_TWO_REQUEST,
 )
 
 
@@ -38,21 +42,21 @@ def test_controller_get_state() -> None:
 
 
 def test_controller_get_power() -> None:
-    fake = FakeSerial(bytes.fromhex("41 0A 01 00 00 00 00 02 4E 0D"))
+    fake = FakeSerial(GET_POWER_TWO_FRAME)
     assert make_device(fake).get_power() == 2
 
 
 @pytest.mark.parametrize(
-    ("power", "hex_frame"),
+    ("power", "expected"),
     [
-        (1, "53 0A 01 01 00 00 00 01 60 0D"),
-        (2, "53 0A 01 01 00 00 00 02 61 0D"),
+        (1, SET_POWER_ONE_REQUEST),
+        (2, SET_POWER_TWO_REQUEST),
     ],
 )
-def test_controller_set_power(power: int, hex_frame: str) -> None:
+def test_controller_set_power(power: int, expected: bytes) -> None:
     fake = FakeSerial(ACK_OK_FRAME)
     make_device(fake).set_power(power)
-    assert fake.writes == [bytes.fromhex(hex_frame)]
+    assert fake.writes == [expected]
 
 
 def test_controller_enable_and_disable() -> None:
@@ -75,7 +79,7 @@ def test_controller_missing_reply_raises_timeout() -> None:
 
 
 def test_controller_rejects_invalid_state_readback() -> None:
-    fake = FakeSerial(bytes.fromhex("41 0A 00 00 00 00 00 02 4D 0D"))
+    fake = FakeSerial(GET_ENABLED_INVALID_VALUE_FRAME)
     with pytest.raises(ValueError):
         make_device(fake).get_enabled()
 

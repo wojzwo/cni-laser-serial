@@ -35,15 +35,21 @@ from cni_laser_serial.protocols.frame import (
     AckFrame,
     MessageParams,
     ValueFrame,
-    ValueHeader,
 )
 from cni_laser_serial.types import EnabledState, Fields
 from tests.helpers.frames import (
+    ACK_BAD_SIZE_FRAME,
     ACK_ERROR_FRAME,
     ACK_OK_FRAME,
+    ACK_UNKNOWN_FRAME,
     GET_ENABLED_ON_FRAME,
+    GET_POWER_MAX_FRAME,
     GET_POWER_ONE_FRAME,
+    GET_POWER_REQUEST,
     GET_POWER_ZERO_FRAME,
+    SET_ENABLED_OFF_REQUEST,
+    SET_ENABLED_ON_REQUEST,
+    SET_POWER_MAX_REQUEST,
 )
 
 
@@ -61,9 +67,9 @@ def test_declared_layouts_match_wire_format() -> None:
 def test_prepared_get_tracks_response_contract() -> None:
     query = GetCommand(Fields.POWER).prepare_query(None)
     assert isinstance(query, PreparedQuery)
-    assert query.request == bytes.fromhex("53 0A 01 00 00 00 00 00 5E 0D")
+    assert query.request == GET_POWER_REQUEST
     assert query.response_size == ValueFrame.byte_size()
-    response = bytes.fromhex("41 0A 01 00 00 00 00 64 B0 0D")
+    response = GET_POWER_MAX_FRAME
     assert query.decode_response(response) == 100
 
 
@@ -82,11 +88,8 @@ def test_custom_get_payload_is_preserved() -> None:
 def test_prepared_set_matches_wire_examples(state: int) -> None:
     query = SetCommand(Fields.ENABLED).prepare_query(EnabledState(state))
     assert query.response_size == AckFrame.byte_size()
-    assert query.request == bytes.fromhex(
-        "53 0A 00 01 00 00 00 00 5E 0D"
-        if state == 0
-        else "53 0A 00 01 00 00 00 01 5F 0D"
-    )
+    expected = SET_ENABLED_OFF_REQUEST if state == 0 else SET_ENABLED_ON_REQUEST
+    assert query.request == expected
 
 
 def test_standalone_frame() -> None:
@@ -96,19 +99,14 @@ def test_standalone_frame() -> None:
         command_code=CommandCode.SET,
     )
     frame = AckFrame.from_params(params, b"OK!")
-    assert bytes(frame) == bytes.fromhex("41 07 4F 4B 21 03 0D")
+    assert bytes(frame) == ACK_OK_FRAME
     assert AckFrame.decode(bytes(frame)).header == frame.header
 
 
 def test_wrong_channel_rejected() -> None:
     query = GetCommand(Fields.ENABLED).prepare_query(None)
-    unexpected = bytes(
-        ValueFrame.from_parts(
-            ValueHeader.decode(bytes.fromhex("41 0A 01 00")), (1).to_bytes(4, "big")
-        )
-    )
     with pytest.raises(CniProtocolError, match="Unexpected frame header"):
-        query.decode_response(unexpected)
+        query.decode_response(GET_POWER_ONE_FRAME)
 
 
 @pytest.mark.parametrize(
@@ -117,7 +115,7 @@ def test_wrong_channel_rejected() -> None:
         bytes.fromhex("41 07 4F 4B 21 03"),
         bytes.fromhex("41 07 4F 4B 21 00 0D"),
         bytes.fromhex("41 07 4F 4B 21 03 00"),
-        bytes.fromhex("41 08 4F 4B 21 04 0D"),
+        ACK_BAD_SIZE_FRAME,
     ],
 )
 def test_invalid_ack_frame_rejected(response: bytes) -> None:
@@ -163,7 +161,7 @@ def test_command_frame_types_are_immutable_snapshot() -> None:
 def test_typed_get_decodes_domain_values() -> None:
     power = GetCommand(Fields.POWER).prepare_query(None)
     enabled = GetCommand(Fields.ENABLED).prepare_query(None)
-    assert power.request == bytes.fromhex("53 0A 01 00 00 00 00 00 5E 0D")
+    assert power.request == GET_POWER_REQUEST
     assert power.response_size == ValueFrame.byte_size()
     assert assert_type(power.decode_response(GET_POWER_ONE_FRAME), int) == 1
     assert (
@@ -198,7 +196,7 @@ def test_prepared_value_decoders_do_not_rebuild_headers(
 def test_typed_set_requires_successful_ack() -> None:
     command = SetCommand(Fields.POWER)
     query = command.prepare_query(100)
-    assert query.request == bytes.fromhex("53 0A 01 01 00 00 00 64 C3 0D")
+    assert query.request == SET_POWER_MAX_REQUEST
     assert query.response_size == AckFrame.byte_size()
     assert_type(query, PreparedQuery[None])
     query.decode_response(ACK_OK_FRAME)
@@ -207,7 +205,7 @@ def test_typed_set_requires_successful_ack() -> None:
     assert isinstance(rejected.value, CniLaserError)
     assert not isinstance(rejected.value, CniProtocolError)
     with pytest.raises(CniProtocolError, match="Invalid ACK payload") as malformed:
-        query.decode_response(bytes.fromhex("41 07 4E 4F 21 06 0D"))
+        query.decode_response(ACK_UNKNOWN_FRAME)
     assert not isinstance(malformed.value, CniCommandRejectedError)
     with pytest.raises(ValueError):
         command.prepare_query(0)

@@ -20,6 +20,8 @@ from tests.helpers.fakes import FakeClock, FakeSerial
 from tests.helpers.frames import (
     ACK_ERROR_FRAME,
     ACK_OK_FRAME,
+    GET_ENABLED_BAD_CHECKSUM_FRAME,
+    GET_ENABLED_INVALID_VALUE_FRAME,
     GET_ENABLED_OFF_FRAME,
     GET_ENABLED_ON_FRAME,
     GET_ENABLED_REQUEST,
@@ -62,9 +64,9 @@ def test_safe_initialization_preflights_before_any_set(clock: FakeClock) -> None
     "first_response",
     [
         b"",
-        bytes.fromhex("41 0A 00 00 00 00 00 02 4D 0D"),
+        GET_ENABLED_INVALID_VALUE_FRAME,
         GET_POWER_ONE_FRAME,
-        bytes.fromhex("41 0A 00 00 00 00 00 00 00 0D"),
+        GET_ENABLED_BAD_CHECKSUM_FRAME,
     ],
 )
 def test_safe_initialization_never_sets_when_preflight_fails(

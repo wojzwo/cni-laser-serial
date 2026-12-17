@@ -1,7 +1,8 @@
-"""Declarative CNI frames using Pydantic and PDC Struct."""
+"""Validated CNI frames with explicit fixed-width binary layouts."""
 
 from __future__ import annotations
 
+from struct import Struct
 from typing import TYPE_CHECKING, ClassVar, Final, Self, TypedDict
 
 from pydantic import (
@@ -12,7 +13,7 @@ from pydantic import (
     with_config,
 )
 
-from ..core.binary import TypedBytes, UInt8, UInt8Field
+from ..core.binary import TypedBytes, UInt8
 from ..exceptions import CniProtocolError
 from .common import (
     AckData,
@@ -65,23 +66,58 @@ class FrameHeader(TypedBytes):
 
 class ValueHeader(FrameHeader):
     expected_size = FrameSize.VALUE
+    _layout: ClassVar[Struct] = Struct(">BBBB")
 
-    start_code: UInt8Field[StartCode]
-    frame_size: UInt8Field[FrameSize] = FrameSize.VALUE
-    channel_code: UInt8Field[ChannelCode]
-    command_code: UInt8Field[CommandCode]
+    start_code: StartCode
+    frame_size: FrameSize = FrameSize.VALUE
+    channel_code: ChannelCode
+    command_code: CommandCode
+
+    def __bytes__(self) -> bytes:
+        return self._layout.pack(
+            self.start_code, self.frame_size, self.channel_code, self.command_code
+        )
+
+    @classmethod
+    def _decode(cls, raw: bytes) -> Self:
+        start, size, channel, command = cls._layout.unpack(raw)
+        return cls(
+            start_code=StartCode(start),
+            frame_size=FrameSize(size),
+            channel_code=ChannelCode(channel),
+            command_code=CommandCode(command),
+        )
 
 
 class AckHeader(FrameHeader):
     expected_size = FrameSize.ACK
+    _layout: ClassVar[Struct] = Struct(">BB")
 
-    start_code: UInt8Field[StartCode]
-    frame_size: UInt8Field[FrameSize] = FrameSize.ACK
+    start_code: StartCode
+    frame_size: FrameSize = FrameSize.ACK
+
+    def __bytes__(self) -> bytes:
+        return self._layout.pack(self.start_code, self.frame_size)
+
+    @classmethod
+    def _decode(cls, raw: bytes) -> Self:
+        start, size = cls._layout.unpack(raw)
+        return cls(start_code=StartCode(start), frame_size=FrameSize(size))
 
 
 class FrameFooter(TypedBytes):
+    _layout: ClassVar[Struct] = Struct(">BB")
+
     checksum: UInt8
-    end_code: UInt8Field[EndCode] = EndCode.CR
+    end_code: EndCode = EndCode.CR
+
+    def __bytes__(self) -> bytes:
+        return self._layout.pack(self.checksum, self.end_code)
+
+    @classmethod
+    def _decode(cls, raw: bytes) -> Self:
+        value, end = cls._layout.unpack(raw)
+        return cls(checksum=value, end_code=EndCode(end))
 
 
 class Frame(TypedBytes):
@@ -129,6 +165,20 @@ class Frame(TypedBytes):
             raise ValueError("Invalid frame checksum")
         return self
 
+    def __bytes__(self) -> bytes:
+        return bytes(self.header) + self.data + bytes(self.footer)
+
+    @classmethod
+    def _decode(cls, raw: bytes) -> Self:
+        header, data, footer = cls._layout.unpack(raw)
+        return cls.model_validate(
+            {
+                "header": cls.header_type().decode(header),
+                "data": data,
+                "footer": FrameFooter.decode(footer),
+            }
+        )
+
     @classmethod
     def decode(cls, raw: bytes, *, expected_header: bytes | None = None) -> Self:
         frame = super().decode(raw)
@@ -143,6 +193,8 @@ class Frame(TypedBytes):
 
 
 class ValueFrame(Frame):
+    _layout: ClassVar[Struct] = Struct(">4s4s2s")
+
     header: ValueHeader
     data: ValueData
     footer: FrameFooter
@@ -159,6 +211,8 @@ class ValueFrame(Frame):
 
 
 class AckFrame(Frame):
+    _layout: ClassVar[Struct] = Struct(">2s3s2s")
+
     header: AckHeader
     data: AckData
     footer: FrameFooter
